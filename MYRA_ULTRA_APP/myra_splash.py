@@ -82,6 +82,14 @@ class MyraSplash(QWidget):
         self._done_cb = None
         self._full_cb = None
         self._icons = {}
+        self._maintenance_mode = False
+        self._maintenance_message = "MYRA IS UNDER MAINTENANCE"
+        self._maintenance_done_cb = None
+        self._close_rect = QRectF(w - 72, 18, 42, 42)
+        self._min_rect = QRectF(w - 120, 18, 42, 42)
+        self._maintenance_poll = QTimer(self)
+        self._maintenance_poll.setInterval(3000)
+        self._maintenance_poll.timeout.connect(_myra_slot(self._poll_maintenance))
         self._timer = QTimer(self)
         self._timer.setInterval(16)
         self._timer.timeout.connect(_myra_slot(self._tick))
@@ -131,6 +139,45 @@ class MyraSplash(QWidget):
         self._finishing = True
         self._done_cb = on_done
         self._full_cb = on_full
+
+    def show_maintenance(self, cloud, on_disabled):
+        settings = cloud.system_settings()
+        self._maintenance_mode = True
+        self._maintenance_message = settings.get("maintenance_message") or "MYRA IS UNDER MAINTENANCE"
+        self._maintenance_done_cb = on_disabled
+        self._maintenance_cloud = cloud
+        self._target = 0.0
+        self._shown = 0.0
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self._maintenance_poll.start()
+        self.update()
+
+    def _poll_maintenance(self):
+        if not self._maintenance_mode:
+            return
+        try:
+            settings = self._maintenance_cloud.system_settings()
+            enabled = bool(settings.get("maintenance_enabled") or not settings.get("system_enabled", True))
+            if not enabled:
+                self._maintenance_poll.stop()
+                self._maintenance_mode = False
+                if self._maintenance_done_cb:
+                    callback = self._maintenance_done_cb
+                    self._maintenance_done_cb = None
+                    QTimer.singleShot(0, callback)
+        except Exception:
+            pass
+
+    def mousePressEvent(self, event):
+        pos = event.pos()
+        if self._close_rect.contains(pos):
+            QApplication.quit()
+            self.close()
+        elif self._min_rect.contains(pos):
+            self.showMinimized()
+        super().mousePressEvent(event)
 
     # ── animation ────────────────────────────────────────────────
     def _tick(self):
@@ -195,6 +242,17 @@ class MyraSplash(QWidget):
         else:
             p.fillRect(self.rect(), QColor("#0E0C11"))
 
+        # splash window controls
+        p.setPen(QPen(QColor(255,255,255,150), 1))
+        p.setBrush(QColor(8,6,10,190))
+        p.drawRoundedRect(self._min_rect, 10, 10)
+        p.drawRoundedRect(self._close_rect, 10, 10)
+        p.setPen(QPen(QColor(255,255,255,220), 2))
+        p.drawLine(QPointF(self._min_rect.left()+13,self._min_rect.center().y()), QPointF(self._min_rect.right()-13,self._min_rect.center().y()))
+        p.setPen(QPen(QColor(255,90,105,255), 2))
+        p.drawLine(QPointF(self._close_rect.left()+13,self._close_rect.top()+13), QPointF(self._close_rect.right()-13,self._close_rect.bottom()-13))
+        p.drawLine(QPointF(self._close_rect.right()-13,self._close_rect.top()+13), QPointF(self._close_rect.left()+13,self._close_rect.bottom()-13))
+
         p.scale(self._s, self._s)                                  # ab sab kuch reference-image ke coordinates mein
 
         # bottom-right ko halka dark karo taaki overlay saaf padhe
@@ -213,11 +271,33 @@ class MyraSplash(QWidget):
             p.setPen(QPen(QColor(255, 255, 255, 30), 1.2)); p.setBrush(QColor(8, 6, 9, 70 if frost is not None else 170))
             p.drawRoundedRect(panel, rad, rad)
 
-        self._draw_label(p)
-        self._draw_bar(p)
-        for i in range(len(TILES)):
-            self._draw_tile(p, i)
-        self._draw_footer(p)
+        if self._maintenance_mode:
+            self._draw_maintenance(p)
+        else:
+            self._draw_label(p)
+            self._draw_bar(p)
+            for i in range(len(TILES)):
+                self._draw_tile(p, i)
+            self._draw_footer(p)
+
+    def _draw_maintenance(self, p):
+        panel = QRectF(510.0, 190.0, 650.0, 300.0)
+        path = QPainterPath()
+        path.addRoundedRect(panel, 22, 22)
+        p.setClipPath(path)
+        p.setBrush(QColor(8, 6, 10, 225))
+        p.setPen(QPen(QColor(255, 46, 67, 180), 2))
+        p.drawRoundedRect(panel, 22, 22)
+        p.setClipping(False)
+
+        p.setFont(_font(34, QFont.DemiBold))
+        p.setPen(QColor(255, 70, 90))
+        p.drawText(QRectF(panel.left()+30, panel.top()+42, panel.width()-60, 52), Qt.AlignCenter, "MYRA IS UNDER MAINTENANCE")
+
+        p.setFont(_font(18, QFont.Normal))
+        p.setPen(QColor("#F4F3F6"))
+        text = str(self._maintenance_message or "System temporarily unavailable. Our team is working on improvements. Please try again later.")
+        p.drawText(QRectF(panel.left()+48, panel.top()+112, panel.width()-96, 150), Qt.AlignHCenter | Qt.AlignVCenter | Qt.TextWordWrap, text)
 
     def _draw_label(self, p):
         p.setFont(_font(21, QFont.Normal))

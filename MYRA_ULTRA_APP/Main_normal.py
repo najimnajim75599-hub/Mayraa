@@ -94,9 +94,12 @@ class TITANAppNormal:
                 try:
                     settings = cloud.system_settings()
                     print("[MYRA] Cloud system status:", settings)
-                    if settings.get("maintenance_enabled"):
+                    if settings.get("maintenance_enabled") or not settings.get("system_enabled", True):
+                        message = settings.get("maintenance_message") or "MYRA IS UNDER MAINTENANCE"
+                        if self.splash:
+                            self.splash.show_maintenance(cloud, lambda: self._launch_TITAN())
+                            return
                         from aria_modules.cloud_ui import MaintenanceDialog
-                        message = settings.get("maintenance_message") or "System temporarily unavailable. Our team is working on improvements. Please try again later."
                         dialog = MaintenanceDialog(message)
                         while True:
                             dialog.exec_()
