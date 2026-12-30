@@ -576,19 +576,11 @@ class StudioPage(PageBase):
         # preview
         pv = QWidget(); pv.setStyleSheet("background:rgba(0,0,0,0.35);border-radius:10px;")
         self.pv_l = QHBoxLayout(pv); self.pv_l.setContentsMargins(0, 0, 0, 0); self.pv_l.addStretch(1)
-        if HAS_WEBENGINE:
-            self.web = QWebEngineView(); self.web.setStyleSheet("background:#05030a;border-radius:10px;")
-            try:
-                from PyQt5.QtWebEngineWidgets import QWebEngineSettings
-                self.web.settings().setAttribute(QWebEngineSettings.ScrollAnimatorEnabled, True)   # smooth wheel scrolling
-            except Exception:
-                pass
-            self.web.loadFinished.connect(self._apply_fx)
-            self.pv_l.addWidget(self.web, 100)
-        else:
-            self.web = None
-            msg = QLabel("Live preview ke liye PyQtWebEngine chahiye:\n   pip install PyQtWebEngine\n\nTab tak 'Browser' button se site dekho.")
-            msg.setAlignment(Qt.AlignCenter); msg.setStyleSheet(f"color:{T['muted']};{F(400,13)}"); self.pv_l.addWidget(msg, 100)
+        # Do not construct QWebEngineView during the main window startup.
+        # It can raise a native access violation on affected Windows/PyQt builds and abort MYRA.
+        self.web = None
+        msg = QLabel("Live preview temporarily disabled for app stability.\nUse the Browser button to open the generated website.")
+        msg.setAlignment(Qt.AlignCenter); msg.setStyleSheet(f"color:{T['muted']};{F(400,13)}"); self.pv_l.addWidget(msg, 100)
         self.pv_l.addStretch(1)
         self.rstack.addWidget(pv)
 

@@ -88,38 +88,29 @@ class TITANAppNormal:
 
         try:
             from aria_modules.cloud_supabase import SupabaseCloud
-            from aria_modules.cloud_ui import AccountDialog, MaintenanceDialog
 
             cloud = SupabaseCloud()
             if cloud.configured:
-                if not cloud.refresh_if_needed():
-                    if self.splash:
-                        self.splash.hide()
-                    account = AccountDialog()
-                    signed_in = account.exec_() == QDialog.Accepted
-                    if self.splash:
-                        self.splash.show()
-                    if not signed_in:
-                        return
-
                 try:
                     settings = cloud.system_settings()
                     if settings.get("maintenance_enabled"):
+                        from aria_modules.cloud_ui import MaintenanceDialog
                         message = settings.get("maintenance_message") or "System temporarily unavailable. Our team is working on improvements. Please try again later."
                         MaintenanceDialog(message).exec_()
                         return
                 except Exception as exc:
                     print(f"[MYRA] Maintenance status check failed: {exc}")
 
-                user = cloud.user()
-                if user:
-                    metadata = user.get("user_metadata") or {}
-                    self._user = {
-                        "uid": user.get("id"),
-                        "email": user.get("email", ""),
-                        "displayName": metadata.get("full_name", ""),
-                    }
-                    os.environ["TITAN_USER_UID"] = str(user.get("id") or "default_user")
+                if cloud.refresh_if_needed():
+                    user = cloud.user()
+                    if user:
+                        metadata = user.get("user_metadata") or {}
+                        self._user = {
+                            "uid": user.get("id"),
+                            "email": user.get("email", ""),
+                            "displayName": metadata.get("full_name", ""),
+                        }
+                        os.environ["TITAN_USER_UID"] = str(user.get("id") or "default_user")
         except Exception as exc:
             print(f"[MYRA] Cloud startup check unavailable: {exc}")
 
