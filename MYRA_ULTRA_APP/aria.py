@@ -2088,6 +2088,13 @@ class ARIAWindow(QMainWindow):
         self._listen_mode = "continuous"
         QTimer(self, interval=1500, timeout=self._publish_state).start()
 
+        # Cloud maintenance is checked live, so admin changes take effect without restarting MYRA.
+        self._maintenance_locked = False
+        self._maintenance_timer = QTimer(self)
+        self._maintenance_timer.setInterval(5000)
+        self._maintenance_timer.timeout.connect(self._check_cloud_maintenance)
+        self._maintenance_timer.start()
+
         # ── MYRA CODER OVERLAY ────────────────────────────────────
         # v3.0: QDialog — parent = self (ARIAWindow) — guaranteed visible
         if _HAS_MYRA_CODER:
@@ -2159,6 +2166,29 @@ class ARIAWindow(QMainWindow):
         if not on: self._topbar.set_status("standby", "TAP TO TALK")
 
     # ── NAV / INPUT / QUICK TOOLS ────────────────────────────────
+    def _check_cloud_maintenance(self):
+        try:
+            from aria_modules.cloud_supabase import SupabaseCloud
+            from aria_modules.cloud_ui import MaintenanceDialog
+            cloud = SupabaseCloud()
+            if not cloud.configured:
+                return
+            settings = cloud.system_settings()
+            enabled = bool(settings.get("maintenance_enabled") or not settings.get("system_enabled", True))
+            if enabled and not self._maintenance_locked:
+                self._maintenance_locked = True
+                message = settings.get("maintenance_message") or "MYRA IS UNDER MAINTENANCE"
+                if hasattr(self, "_centralWidget"):
+                    self._centralWidget().setEnabled(False)
+                MaintenanceDialog(message, self).exec_()
+                self._maintenance_locked = False
+                if hasattr(self, "_centralWidget"):
+                    self._centralWidget().setEnabled(True)
+            elif not enabled:
+                self._maintenance_locked = False
+        except Exception:
+            pass
+
     def _on_nav(self, key: str):
         self._show_page(key)
 
