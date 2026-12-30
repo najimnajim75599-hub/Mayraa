@@ -104,6 +104,17 @@ VERCEL_TOKEN=your-vercel-token
 
 A template is available at `MYRA_ULTRA_APP/website_builder/.env.example`. You can also paste the Gemini key into the app's API key dialog on first launch.
 
+### Separate MYRA desktop applications
+
+```powershell
+cd MYRA_ULTRA_APP
+python admin_and_build_tools/build_exe.py --normal
+python admin_and_build_tools/build_exe.py --admin
+python admin_and_build_tools/create_desktop_shortcuts.py
+```
+
+The build creates `MYRA_ULTRA.exe` for the normal assistant and `MYRA_Admin.exe` for the separate admin dashboard. The shortcut script adds both applications to the Windows Desktop and Start Menu.
+
 ### Supabase cloud configuration
 
 MYRA includes account authentication, admin role control, update management, maintenance mode, and update-request logs.

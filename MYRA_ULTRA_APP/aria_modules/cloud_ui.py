@@ -196,7 +196,7 @@ class AccountDialog(QDialog):
 
 
 class AdminLoginDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, default_email=""):
         super().__init__(parent)
         load_fonts()
         self.cloud = SupabaseCloud()
@@ -215,6 +215,7 @@ class AdminLoginDialog(QDialog):
         self.email = QLineEdit()
         self.email.setFixedHeight(46)
         self.email.setPlaceholderText("Registered admin email")
+        self.email.setText(default_email)
         self.password = QLineEdit()
         self.password.setFixedHeight(46)
         self.password.setPlaceholderText("Admin password")
@@ -542,8 +543,8 @@ def open_account(parent=None):
     return dialog.exec_() == QDialog.Accepted
 
 
-def open_admin(parent=None):
-    login = AdminLoginDialog(parent)
+def open_admin(parent=None, default_email=""):
+    login = AdminLoginDialog(parent, default_email)
     if login.exec_() != QDialog.Accepted:
         return False
     dashboard = AdminDashboardDialog(parent)

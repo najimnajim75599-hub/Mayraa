@@ -102,7 +102,7 @@ include-package-data = true
 # of "MYRA can't access X" failure as the local dev-run issue). py-modules
 # below makes setuptools actually install them next to the myra/ package.
 py-modules = [
-  "aria", "aria_ui", "myra_ui", "myra_pages", "myra_actions", "myra_quick_features", "myra_edge_glow", "myra_float_orb", "myra_guardian", "myra_autostart", "myra_prefs", "myra_slot", "myra_lang", "myra_splash", "myra_apps", "myra_spotify", "myra_studio", "aria_daemon", "aria_startup", "Aria_office_manage",
+  "aria", "aria_ui", "myra_ui", "myra_pages", "myra_actions", "myra_quick_features", "myra_edge_glow", "myra_float_orb", "myra_guardian", "myra_autostart", "myra_prefs", "myra_slot", "myra_lang", "myra_splash", "myra_apps", "myra_spotify", "myra_studio", "aria_daemon", "aria_startup", "Aria_office_manage", "MYRA_Admin",
   "camera_vision_module", "main_hotkey", "Main_normal",
   "myra_coder_integration", "normal_prompt", "prompt",
   "screen_share_module", "whatsapp_file_sender",

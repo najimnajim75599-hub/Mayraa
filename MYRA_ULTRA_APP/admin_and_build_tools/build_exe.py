@@ -13,7 +13,8 @@ v5 se changes:
 
 Run:
     python build_exe.py            # dono EXE
-    python build_exe.py --normal   # sirf TITAN_Normal.exe
+    python build_exe.py --normal   # sirf MYRA_ULTRA.exe
+    python build_exe.py --admin    # sirf MYRA_Admin.exe
     python build_exe.py --hotkey   # sirf TITAN_Hotkey.exe
     python build_exe.py --setup    # dependencies install
     python build_exe.py --check    # pre-build check only
@@ -27,7 +28,8 @@ ICON = "aria_icon.ico"
 
 BUILDS = {
     "hotkey": {"name": "TITAN_Hotkey", "script": "main_hotkey.py",  "desc": "Hidden + Ctrl+Alt+A"},
-    "normal": {"name": "TITAN_Normal", "script": "Main_normal.py",  "desc": "Activation → Login → TITAN"},
+    "normal": {"name": "MYRA_ULTRA", "script": "Main_normal.py",  "desc": "MYRA AI application"},
+    "admin": {"name": "MYRA_Admin", "script": "MYRA_Admin.py",  "desc": "Separate MYRA admin dashboard"},
 }
 
 # ── PortAudio DLL finder ───────────────────────────────────────────────────────
@@ -91,12 +93,13 @@ def _find_portaudio_dll():
 
 # ── Data to bundle ────────────────────────────────────────────────────────────
 DATA_FILES = [
+    (".env",                    "."),
     ("aria.py",                  "."),
     ("aria_ui.py",               "."),
     ("myra_ui.py",               "."),
     ("myra_pages.py",            "."),
     ("myra_actions.py",          "."),
-    ("myra_quick_features.py", "myra_edge_glow.py", "myra_float_orb.py", "myra_guardian.py", "myra_autostart.py", "myra_prefs.py", "myra_slot.py", "myra_lang.py", "myra_splash.py", "myra_apps.py", "myra_spotify.py",    "."),
+    ("myra_quick_features.py", "."),
     ("myra_edge_glow.py", "."),
     ("myra_float_orb.py", "."),
     ("myra_guardian.py", "."),
@@ -217,7 +220,7 @@ def _pre(script: str) -> bool:
         ok = False
 
     required = [
-        script, "aria.py", "aria_ui.py", "myra_ui.py", "myra_pages.py", "myra_actions.py", "myra_quick_features.py", "myra_studio.py", "Main_normal.py", "main_hotkey.py",
+        script, "aria.py", "aria_ui.py", "myra_ui.py", "myra_pages.py", "myra_actions.py", "myra_quick_features.py", "myra_studio.py", "Main_normal.py", "main_hotkey.py", "MYRA_Admin.py",
         "aria_modules/license_client.py",
         "aria_modules/aria_activation.py",
         "aria_modules/firebase_connection.py",
@@ -422,4 +425,5 @@ if __name__ == "__main__":
     elif "--check"  in sys.argv: check_only(); sys.exit(0)
     elif "--hotkey" in sys.argv: build_all(["hotkey"])
     elif "--normal" in sys.argv: build_all(["normal"])
-    else: build_all(["hotkey", "normal"])
+    elif "--admin" in sys.argv: build_all(["admin"])
+    else: build_all(["hotkey", "normal", "admin"])
