@@ -176,8 +176,17 @@ class AccountDialog(QDialog):
     def _signup_done(self, result):
         if isinstance(result, dict) and result.get("access_token"):
             self._accepted(result)
-        else:
-            self._set_busy(False, "Account created. Confirm your email, then sign in.")
+            return
+
+        email = self.signup_email.text().strip()
+        password = self.signup_password.text()
+        self._set_busy(True, "Account created. Signing in…")
+        self.login_task = CloudTask(self.cloud.sign_in, email, password)
+        self.login_task.finished.connect(self._accepted)
+        self.login_task.failed.connect(
+            lambda msg: self._set_busy(False, "Account created. Email confirmation is enabled in Supabase; disable it under Authentication > Providers > Email.")
+        )
+        self.login_task.start()
 
     def _accepted(self, result):
         self._set_busy(False, "Signed in.")
