@@ -2178,12 +2178,11 @@ class ARIAWindow(QMainWindow):
             if enabled and not self._maintenance_locked:
                 self._maintenance_locked = True
                 message = settings.get("maintenance_message") or "MYRA IS UNDER MAINTENANCE"
-                if hasattr(self, "_centralWidget"):
-                    self._centralWidget().setEnabled(False)
-                MaintenanceDialog(message, self).exec_()
-                self._maintenance_locked = False
-                if hasattr(self, "_centralWidget"):
-                    self._centralWidget().setEnabled(True)
+                if hasattr(self, "setEnabled"):
+                    self.setEnabled(False)
+                dialog = MaintenanceDialog(message, self)
+                dialog.finished.connect(lambda _=None: (setattr(self, "_maintenance_locked", False), self.setEnabled(True), QTimer.singleShot(300, self._check_cloud_maintenance)))
+                dialog.show()
             elif not enabled:
                 self._maintenance_locked = False
         except Exception:

@@ -96,7 +96,10 @@ class TITANAppNormal:
                     if settings.get("maintenance_enabled"):
                         from aria_modules.cloud_ui import MaintenanceDialog
                         message = settings.get("maintenance_message") or "System temporarily unavailable. Our team is working on improvements. Please try again later."
-                        MaintenanceDialog(message).exec_()
+                        dialog = MaintenanceDialog(message)
+                        dialog.exec_()
+                        if dialog.result() == QDialog.Accepted:
+                            return self.start()
                         return
                 except Exception as exc:
                     print(f"[MYRA] Maintenance status check failed: {exc}")

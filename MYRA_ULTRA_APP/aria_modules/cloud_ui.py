@@ -268,6 +268,8 @@ class MaintenanceDialog(QDialog):
         super().__init__(parent)
         self.setModal(True)
         self.setWindowTitle("MYRA — Maintenance")
+        self.setWindowFlags(self.windowFlags() & ~Qt.WindowContextHelpButtonHint)
+        self.setWindowModality(Qt.ApplicationModal)
         self.setFixedSize(620, 300)
         self.setStyleSheet("QDialog{background:#07060A;}QLabel{background:transparent;color:#EDEBF0;}"
                            "#maintenance{border:1px solid rgba(255,46,67,0.55);border-radius:12px;background:#0E0C11;}")
@@ -287,6 +289,33 @@ class MaintenanceDialog(QDialog):
         card_layout.addSpacing(12)
         card_layout.addWidget(body)
         layout.addWidget(card)
+
+        self.body_label = body
+        self.cloud = SupabaseCloud()
+        self.poll = QTimer(self)
+        self.poll.setInterval(3000)
+        self.poll.timeout.connect(self._check_status)
+        self.poll.start()
+
+    def reject(self):
+        return
+
+    def closeEvent(self, event):
+        event.ignore()
+
+    def _check_status(self):
+        try:
+            settings = self.cloud.system_settings()
+            enabled = bool(settings.get("maintenance_enabled") or not settings.get("system_enabled", True))
+            if not enabled:
+                self.poll.stop()
+                self.accept()
+            else:
+                message = settings.get("maintenance_message") or "MYRA IS UNDER MAINTENANCE"
+                if message != self.body_label.text():
+                    self.body_label.setText(message)
+        except Exception:
+            pass
 
 
 class UpdateDialog(QDialog):
@@ -388,9 +417,39 @@ class AdminDashboardDialog(QDialog):
     def _build_users(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        self.users_table = self._table(["Name", "Email", "Registered", "Last Activity"])
+        self.users_table = self._table(["Name", "Email", "Phone", "Registered", "Last Activity"])
+        self.users_table.cellDoubleClicked.connect(self._open_user_details)
         layout.addWidget(self.users_table)
         self.tabs.addTab(page, "Users")
+
+    def _open_user_details(self, row, _column):
+        if row < 0 or row >= self.users_table.rowCount():
+            return
+        name = self.users_table.item(row, 0).text()
+        email = self.users_table.item(row, 1).text()
+        phone = self.users_table.item(row, 2).text()
+        registered = self.users_table.item(row, 3).text()
+        activity = self.users_table.item(row, 4).text()
+        detail = QDialog(self)
+        detail.setWindowTitle("MYRA — User Details")
+        detail.resize(520, 420)
+        detail.setStyleSheet("QDialog{background:#07060A;}QLabel{background:transparent;color:#EDEBF0;}"
+                             "QTextEdit{background:#0E0C11;color:#fff;border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:10px;}")
+        layout = QVBoxLayout(detail)
+        layout.setContentsMargins(24, 20, 24, 20)
+        title = QLabel(name or "Registered User")
+        title.setStyleSheet(f"color:#fff;{F(800,22)}")
+        layout.addWidget(title)
+        fields = QTextEdit()
+        fields.setReadOnly(True)
+        fields.setPlainText(
+            f"Name: {name}\nEmail: {email}\nPhone: {phone}\nRegistered: {registered}\nLast Activity: {activity}"
+        )
+        layout.addWidget(fields, 1)
+        close = pill("Close", None, "primary", 42)
+        close.clicked.connect(detail.accept)
+        layout.addWidget(close, 0, Qt.AlignRight)
+        detail.exec_()
 
     def _build_updates(self):
         page = QWidget()
@@ -459,7 +518,7 @@ class AdminDashboardDialog(QDialog):
 
     def refresh_all(self):
         try:
-            profiles = self.cloud.rest("GET", "profiles", params={"select": "full_name,email,created_at,last_activity","order": "created_at.desc"})
+            profiles = self.cloud.rest("GET", "profiles", params={"select": "id,full_name,email,phone,created_at,last_activity","order": "created_at.desc"})
             requests = self.cloud.rest("GET", "update_requests", params={"select": "registered_name,email,current_version,requested_at","order": "requested_at.desc"})
             updates = self.cloud.rest("GET", "myra_updates", params={"select": "title,version,published_at,enabled,is_draft","order": "created_at.desc","limit": "100"})
             logs = self.cloud.rest("GET", "admin_activity_logs", params={"select": "created_at,action,details","order": "created_at.desc","limit": "200"})
@@ -476,7 +535,7 @@ class AdminDashboardDialog(QDialog):
 
             self._fill_table(self.users_table,
                              profiles if isinstance(profiles, list) else [],
-                             ["full_name", "email", "created_at", "last_activity"])
+                             ["full_name", "email", "phone", "created_at", "last_activity"])
             self._fill_table(self.updates_table,
                              updates if isinstance(updates, list) else [],
                              ["title", "version", "published_at", "enabled", "is_draft"])
