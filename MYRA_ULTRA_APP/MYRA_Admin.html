@@ -97,12 +97,26 @@ function getSession(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||'
 function saveSession(session){localStorage.setItem(SESSION_KEY,JSON.stringify(session))}
 function clearSession(){localStorage.removeItem(SESSION_KEY)}
 async function api(path,{method='GET',body=null,prefer=null,query=null}={}){
-  const session=getSession();
+  let session=getSession();
+  if(path!=='/auth/v1/token?grant_type=password' && path!=='/auth/v1/signup' && session.access_token && session.refresh_token){
+    const expires=Number(session.expires_at||0);
+    if(!expires || expires < (Math.floor(Date.now()/1000)+60)){
+      const refresh=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+      const refreshed=await refresh.json();
+      if(!refresh.ok||!refreshed.access_token){clearSession();throw new Error('Your admin session expired. Please log in again.')}
+      saveSession(refreshed);session=refreshed;
+    }
+  }
   const url=new URL(SUPABASE_URL+path);
   if(query)Object.entries(query).forEach(([key,value])=>url.searchParams.set(key,value));
-  const headers={'apikey':SUPABASE_KEY,'Authorization':'Bearer '+(session.access_token||SUPABASE_KEY),'Content-Type':'application/json'};
+  let headers={'apikey':SUPABASE_KEY,'Authorization':'Bearer '+(session.access_token||SUPABASE_KEY),'Content-Type':'application/json'};
   if(prefer)headers.Prefer=prefer;
-  const response=await fetch(url,{method,headers,body:body===null?undefined:JSON.stringify(body)});
+  let response=await fetch(url,{method,headers,body:body===null?undefined:JSON.stringify(body)});
+  if(response.status===401 && path!=='/auth/v1/token?grant_type=password' && session.refresh_token){
+    const refresh=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+    const refreshed=await refresh.json();
+    if(refresh.ok&&refreshed.access_token){saveSession(refreshed);session=refreshed;headers={'apikey':SUPABASE_KEY,'Authorization':'Bearer '+session.access_token,'Content-Type':'application/json'};if(prefer)headers.Prefer=prefer;response=await fetch(url,{method,headers,body:body===null?undefined:JSON.stringify(body)})}
+  }
   const text=await response.text();let data=null;try{data=text?JSON.parse(text):null}catch{data=text}
   if(!response.ok){const message=data?.msg||data?.message||data?.error_description||data?.error||('Request failed ('+response.status+')');throw new Error(message)}
   return data;

@@ -60,6 +60,9 @@ class SupabaseCloud:
     def _request(self, method, path, access_token=None, data=None, params=None, prefer=None):
         if not self.configured:
             raise SupabaseError("Supabase is not configured.")
+        if path not in ("/auth/v1/token?grant_type=password", "/auth/v1/token?grant_type=refresh_token", "/auth/v1/signup", "/auth/v1/recover"):
+            if self.session and not self.refresh_if_needed():
+                raise SupabaseError("Your session expired. Sign in again.")
         headers = self._headers(access_token)
         if prefer:
             headers["Prefer"] = prefer
@@ -118,6 +121,8 @@ class SupabaseCloud:
             self.clear_session()
 
     def refresh_if_needed(self):
+        if not self.session:
+            return False
         expires_at = self.session.get("expires_at")
         refresh_token = self.session.get("refresh_token")
         if not expires_at or not refresh_token:
