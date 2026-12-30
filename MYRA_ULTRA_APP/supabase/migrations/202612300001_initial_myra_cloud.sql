@@ -153,12 +153,37 @@ begin
 end;
 $$;
 
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select on public.user_roles to authenticated;
+grant select on public.myra_updates to anon, authenticated;
+grant select, insert, update, delete on public.myra_updates to authenticated;
+grant select, insert, update on public.update_requests to authenticated;
+grant select on public.system_settings to anon, authenticated;
+grant select, insert, update, delete on public.system_settings to authenticated;
+grant select, insert on public.admin_activity_logs to authenticated;
+
 alter table public.profiles enable row level security;
 alter table public.user_roles enable row level security;
 alter table public.myra_updates enable row level security;
 alter table public.update_requests enable row level security;
 alter table public.system_settings enable row level security;
 alter table public.admin_activity_logs enable row level security;
+
+drop policy if exists profiles_select_own on public.profiles;
+drop policy if exists profiles_update_own on public.profiles;
+drop policy if exists user_roles_select_own on public.user_roles;
+drop policy if exists updates_public_read on public.myra_updates;
+drop policy if exists settings_public_read on public.system_settings;
+drop policy if exists update_requests_own on public.update_requests;
+drop policy if exists admin_read_requests on public.update_requests;
+drop policy if exists admin_read_profiles on public.profiles;
+drop policy if exists admin_read_logs on public.admin_activity_logs;
+drop policy if exists admin_write_logs on public.admin_activity_logs;
+drop policy if exists admin_manage_updates on public.myra_updates;
+drop policy if exists admin_manage_settings on public.system_settings;
+drop policy if exists admin_read_roles on public.user_roles;
 
 create policy profiles_select_own on public.profiles for select using (id = auth.uid() or public.myra_is_admin());
 create policy profiles_update_own on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
@@ -173,3 +198,10 @@ create policy admin_write_logs on public.admin_activity_logs for insert with che
 create policy admin_manage_updates on public.myra_updates for all using (public.myra_is_admin()) with check (public.myra_is_admin());
 create policy admin_manage_settings on public.system_settings for all using (public.myra_is_admin()) with check (public.myra_is_admin());
 create policy admin_read_roles on public.user_roles for select using (public.myra_is_admin());
+
+revoke all on function public.myra_request_update(text) from public;
+grant execute on function public.myra_request_update(text) to authenticated;
+revoke all on function public.myra_log_admin_activity(text, uuid, jsonb) from public;
+grant execute on function public.myra_log_admin_activity(text, uuid, jsonb) to authenticated;
+revoke all on function public.myra_is_admin() from public;
+grant execute on function public.myra_is_admin() to anon, authenticated;
