@@ -70,6 +70,7 @@ $$;
 
 revoke all on function public.myra_save_system_settings(boolean, boolean, text) from public;
 grant execute on function public.myra_save_system_settings(boolean, boolean, text) to authenticated;
+grant execute on function public.myra_system_status() to anon, authenticated;
 
 create or replace function public.myra_save_update(
   p_title text,

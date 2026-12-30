@@ -7,7 +7,7 @@ import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
 
-from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer
 from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QFrame, QTabWidget, QWidget, QTableWidget, QTableWidgetItem,
@@ -298,10 +298,24 @@ class MaintenanceDialog(QDialog):
         self.poll.start()
 
     def reject(self):
-        return
+        try:
+            settings = self.cloud.system_settings()
+            if settings.get("maintenance_enabled") or not settings.get("system_enabled", True):
+                return
+        except Exception:
+            pass
+        super().reject()
 
     def closeEvent(self, event):
-        event.ignore()
+        try:
+            settings = self.cloud.system_settings()
+            if settings.get("maintenance_enabled") or not settings.get("system_enabled", True):
+                event.ignore()
+                return
+        except Exception:
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def _check_status(self):
         try:

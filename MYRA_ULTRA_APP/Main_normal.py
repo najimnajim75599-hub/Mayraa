@@ -93,14 +93,20 @@ class TITANAppNormal:
             if cloud.configured:
                 try:
                     settings = cloud.system_settings()
+                    print("[MYRA] Cloud system status:", settings)
                     if settings.get("maintenance_enabled"):
                         from aria_modules.cloud_ui import MaintenanceDialog
                         message = settings.get("maintenance_message") or "System temporarily unavailable. Our team is working on improvements. Please try again later."
                         dialog = MaintenanceDialog(message)
-                        dialog.exec_()
-                        if dialog.result() == QDialog.Accepted:
-                            return self.start()
-                        return
+                        while True:
+                            dialog.exec_()
+                            try:
+                                latest = cloud.system_settings()
+                                if not latest.get("maintenance_enabled") and latest.get("system_enabled", True):
+                                    break
+                            except Exception:
+                                pass
+                        return self.start()
                 except Exception as exc:
                     print(f"[MYRA] Maintenance status check failed: {exc}")
 

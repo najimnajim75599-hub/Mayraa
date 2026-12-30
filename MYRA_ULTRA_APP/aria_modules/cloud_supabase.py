@@ -162,6 +162,12 @@ class SupabaseCloud:
             return False
 
     def system_settings(self):
+        try:
+            rpc_result = self.rpc("myra_system_status")
+            if isinstance(rpc_result, dict):
+                return rpc_result
+        except Exception:
+            pass
         rows = self.rest("GET", "system_settings", params={"select": "*", "limit": "1"})
         return rows[0] if isinstance(rows, list) and rows else {}
 

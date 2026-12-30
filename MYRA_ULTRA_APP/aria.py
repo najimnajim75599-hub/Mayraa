@@ -2178,15 +2178,34 @@ class ARIAWindow(QMainWindow):
             if enabled and not self._maintenance_locked:
                 self._maintenance_locked = True
                 message = settings.get("maintenance_message") or "MYRA IS UNDER MAINTENANCE"
-                if hasattr(self, "setEnabled"):
-                    self.setEnabled(False)
+                self.hide()
                 dialog = MaintenanceDialog(message, self)
-                dialog.finished.connect(lambda _=None: (setattr(self, "_maintenance_locked", False), self.setEnabled(True), QTimer.singleShot(300, self._check_cloud_maintenance)))
+                dialog.finished.connect(lambda _=None: self._maintenance_dialog_finished(dialog))
                 dialog.show()
+                dialog.raise_()
+                dialog.activateWindow()
             elif not enabled:
                 self._maintenance_locked = False
         except Exception:
             pass
+
+    def _maintenance_dialog_finished(self, dialog):
+        try:
+            from aria_modules.cloud_supabase import SupabaseCloud
+            settings = SupabaseCloud().system_settings()
+            enabled = bool(settings.get("maintenance_enabled") or not settings.get("system_enabled", True))
+            if enabled:
+                self._maintenance_locked = True
+                self.hide()
+                QTimer.singleShot(300, self._check_cloud_maintenance)
+            else:
+                self._maintenance_locked = False
+                self.show()
+                self.raise_()
+                self.activateWindow()
+        except Exception:
+            self._maintenance_locked = True
+            self.hide()
 
     def _on_nav(self, key: str):
         self._show_page(key)
@@ -2230,6 +2249,9 @@ class ARIAWindow(QMainWindow):
     def _on_send_text(self, text: str):
         text = (text or "").strip()
         if not text: return
+        if getattr(self, "_maintenance_locked", False):
+            self._check_cloud_maintenance()
+            return
         try:
             from aria_modules.cloud_supabase import SupabaseCloud
             from aria_modules.cloud_ui import MaintenanceDialog
