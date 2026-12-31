@@ -23,6 +23,8 @@ from PyQt5.QtGui import (
     QColor, QPainter, QPen, QBrush, QFont, QPixmap, QPainterPath, QLinearGradient, QRadialGradient,
 )
 from PyQt5.QtWidgets import QWidget, QApplication
+from PyQt5.QtMultimedia import QMediaPlayer, QMediaContent
+from PyQt5.QtMultimediaWidgets import QVideoWidget
 
 try:
     from myra_ui import svg_pixmap, ASSETS
@@ -94,6 +96,10 @@ class MyraSplash(QWidget):
         self._timer.setInterval(16)
         self._timer.timeout.connect(_myra_slot(self._tick))
         self._timer.start()
+        self._ad_player = None
+        self._ad_widget = None
+        self._ad_timer = QTimer(self)
+        self._ad_timer.setInterval(1000)
 
     @staticmethod
     def _make_frost(path, rect):
@@ -153,6 +159,52 @@ class MyraSplash(QWidget):
         self.activateWindow()
         self._maintenance_poll.start()
         self.update()
+
+    def show_advertisement(self, cloud):
+        try:
+            pending = cloud.rpc("myra_pending_advertisements")
+            ads = pending if isinstance(pending, list) else []
+            if not ads:
+                return
+            ad = ads[0]
+            video_path = ad.get("video_path")
+            if not video_path:
+                return
+            from PyQt5.QtCore import QUrl
+            signed = cloud.rest("POST", "storage/v1/object/sign/myra-advertisements", data={"expiresIn": 3600, "paths": [video_path]})
+            url = None
+            if isinstance(signed, list) and signed:
+                url = signed[0].get("signedURL") or signed[0].get("signedUrl")
+            elif isinstance(signed, dict):
+                url = signed.get("signedURL") or signed.get("signedUrl")
+            if not url:
+                return
+            if not url.startswith("http"):
+                url = cloud.url + "/storage/v1" + url
+
+            self._ad_widget = QVideoWidget(self)
+            rect = QRectF(510.0, 190.0, 650.0, 300.0)
+            self._ad_widget.setGeometry(int(rect.left() * self._s), int(rect.top() * self._s), int(rect.width() * self._s), int(rect.height() * self._s))
+            self._ad_widget.setStyleSheet("background:#050308;border:2px solid rgba(255,46,67,180);border-radius:16px;")
+            self._ad_widget.show()
+
+            self._ad_player = QMediaPlayer(self)
+            self._ad_player.setVideoOutput(self._ad_widget)
+            self._ad_player.setMedia(QMediaContent(QUrl(url)))
+            cloud.rpc("myra_advertisement_started", {"p_advertisement_id": ad["id"]})
+            self._ad_player.stateChanged.connect(lambda state: self._ad_state_changed(state, cloud, ad))
+            self._ad_player.play()
+        except Exception as exc:
+            print("[Splash] advertisement:", exc)
+
+    def _ad_state_changed(self, state, cloud, ad):
+        if state == QMediaPlayer.StoppedState:
+            try:
+                cloud.rpc("myra_advertisement_completed", {"p_advertisement_id": ad["id"]})
+            except Exception:
+                pass
+            if self._ad_widget:
+                self._ad_widget.hide()
 
     def _poll_maintenance(self):
         if not self._maintenance_mode:

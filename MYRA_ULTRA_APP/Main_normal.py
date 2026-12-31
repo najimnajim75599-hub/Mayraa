@@ -97,7 +97,7 @@ class TITANAppNormal:
                     if settings.get("maintenance_enabled") or not settings.get("system_enabled", True):
                         message = settings.get("maintenance_message") or "MYRA IS UNDER MAINTENANCE"
                         if self.splash:
-                            self.splash.show_maintenance(cloud, lambda: self._launch_TITAN())
+                            self.splash.show_maintenance(cloud, lambda: self._start_after_cloud_gate(cloud))
                             return
                         from aria_modules.cloud_ui import MaintenanceDialog
                         dialog = MaintenanceDialog(message)
@@ -126,7 +126,17 @@ class TITANAppNormal:
         except Exception as exc:
             print(f"[MYRA] Cloud startup check unavailable: {exc}")
 
+        if self.splash:
+            try:
+                self.splash.show_advertisement(cloud)
+            except Exception as exc:
+                print("[MYRA] Advertisement startup:", exc)
         self._launch_TITAN()
+
+    def _start_after_cloud_gate(self, cloud):
+        if self.splash:
+            self.splash.show_advertisement(cloud)
+        QTimer.singleShot(3000, self._launch_TITAN)
 
     def _launch_TITAN(self):
         # Ab normal window close = app quit
